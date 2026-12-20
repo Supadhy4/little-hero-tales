@@ -2,23 +2,23 @@ export async function onRequestPost(context) {
   const { request, env } = context;
 
   try {
-    // 1. Daily Rate Limit (3 free generations per IP per day using Workers KV)
+    // 1. Check daily limit FIRST (do NOT increment yet!)
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
     const today = new Date().toISOString().slice(0, 10);
     const kvKey = `gen_limit:${ip}:${today}`;
+    let currentCount = 0;
 
     if (env.LIMITS_KV) {
-      const count = parseInt((await env.LIMITS_KV.get(kvKey)) || "0", 10);
-      if (count >= 3) {
+      currentCount = parseInt((await env.LIMITS_KV.get(kvKey)) || "0", 10);
+      if (currentCount >= 3) {
         return jsonResponse(
           { error: "You have reached your 3 free previews for today. Please try again tomorrow!" },
           429
         );
       }
-      await env.LIMITS_KV.put(kvKey, String(count + 1), { expirationTtl: 86400 });
     }
 
-    // 2. Parse request body from the Storybook Studio
+    // 2. Parse request body
     const body = await request.json();
     const { prompt, images } = body;
 
@@ -26,32 +26,52 @@ export async function onRequestPost(context) {
       return jsonResponse({ error: "Missing prompt text." }, 400);
     }
 
-    // Append safety & clean layout guardrails
     const safePrompt = `${prompt} Clean composition, soft pastel storybook style, no text, no words, no letters, no logos, no copyrighted characters.`;
 
-    // 3. Choose model: FLUX.2 klein (when photo is supplied) or FLUX.1 schnell (text-only)
+    // 3. Call the right model using the exact schema Cloudflare expects
     let result;
     if (Array.isArray(images) && images.length > 0) {
-      // @cf/black-forest-labs/flux-2-klein-4b supports image editing + reference photos
+      // Convert base64 string to binary Blob for flux-2-klein-4b multipart input
+      const binaryStr = atob(images[0]);
+      const bytes = new Uint8Array(binaryStr.length);
+      for (let i = 0; i < binaryStr.length; i++) {
+        bytes[i] = binaryStr.charCodeAt(i);
+      }
+      const imageBlob = new Blob([bytes], { type: "image/png" });
+
+      const form = new FormData();
+      form.append("prompt", safePrompt);
+      form.append("input_image_0", imageBlob, "photo.png");
+      form.append("width", "1024");
+      form.append("height", "1024");
+
+      const formResponse = new Response(form);
       result = await env.AI.run("@cf/black-forest-labs/flux-2-klein-4b", {
-        prompt: safePrompt,
-        image: images[0], // base64 string of the uploaded photo
+        multipart: {
+          body: formResponse.body,
+          contentType: formResponse.headers.get("content-type"),
+        },
       });
     } else {
-      // @cf/black-forest-labs/flux-1-schnell for fast text-to-image
+      // Text-only uses JSON input
       result = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
         prompt: safePrompt,
         steps: 4,
       });
     }
 
-    // 4. Normalize response to a data URL
+    // 4. Verify an image was actually returned
     const base64Image = result?.image || (typeof result === "string" ? result : null);
     if (!base64Image) {
       return jsonResponse(
-        { error: "The illustration could not be generated right now. Please try a different photo or prompt." },
+        { error: "The model returned no image. Please try a different photo or prompt." },
         502
       );
+    }
+
+    // 5. Increment the daily KV counter ONLY after a successful generation
+    if (env.LIMITS_KV) {
+      await env.LIMITS_KV.put(kvKey, String(currentCount + 1), { expirationTtl: 86400 });
     }
 
     return jsonResponse({
@@ -71,7 +91,8 @@ export async function onRequestPost(context) {
         429
       );
     }
-    return jsonResponse({ error: "Generation failed. Please try again shortly." }, 500);
+    // Include the real error detail so we can spot any binding or model issue immediately
+    return jsonResponse({ error: `Generation failed: ${msg}` }, 500);
   }
 }
 
