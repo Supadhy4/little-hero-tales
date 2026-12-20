@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Little Hero Tales — Interactive 6-Book Storybook Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=Nunito:wght@400;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --font-display: 'Quicksand', 'Trebuchet MS', system-ui, -apple-system, sans-serif;
+      --font-body: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      --font-serif: 'Lora', Georgia, 'Times New Roman', serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font-body);
+      background-color: #f4f1ea;
+      color: #3a3240;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-display { font-family: var(--font-display); }
+    .font-serif-story { font-family: var(--font-serif); }
+
+    .canvas-page {
+      position: relative;
+      overflow: hidden;
+      border-radius: 1.5rem;
+      box-shadow: 0 20px 50px -15px rgba(82, 68, 99, 0.16), 0 4px 12px rgba(82, 68, 99, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      aspect-ratio: 3 / 4;
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .canvas-page::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.28;
+      background-image:
+        radial-gradient(rgba(130, 115, 145, 0.09) 1px, transparent 0),
+        radial-gradient(rgba(190, 165, 140, 0.08) 1px, transparent 0),
+        url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.18'/%3E%3C/svg%3E");
+      background-size: 28px 28px, 42px 42px, 200px 200px;
+      background-position: 0 0, 14px 18px, 0 0;
+    }
+
+    .canvas-page::after {
+      content: "";
+      position: absolute;
+      inset: 14px;
+      border-radius: 1rem;
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .page-content {
+      position: relative;
+      z-index: 3;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 2rem 2.25rem;
+    }
+
+    .bg-cover   { background: linear-gradient(165deg, #E6E0F8 0%, #EFEAF9 42%, #FFF9F0 100%); }
+    .bg-page-1  { background: linear-gradient(155deg, #D8E2EC 0%, #EAEFF3 45%, #FFF6DC 100%); }
+    .bg-page-2  { background: linear-gradient(150deg, #DCE3F7 0%, #EDE4F5 50%, #FCE5D8 100%); }
+    .bg-page-3  { background: linear-gradient(145deg, #E0F4EA 0%, #F2F9E4 55%, #FDF6CE 100%); }
+    .bg-page-4  { background: linear-gradient(145deg, #FCE2E6 0%, #FDE8E1 52%, #FDEBD0 100%); }
+    .bg-page-5  { background: linear-gradient(160deg, #D6E9F5 0%, #E2EEF1 50%, #DCEAD7 100%); }
+    .bg-page-6  { background: linear-gradient(145deg, #FAF3E8 0%, #F7EAE4 52%, #F2D8D5 100%); }
+    .bg-page-7  { background: linear-gradient(155deg, #E9E1F5 0%, #E2E6F7 50%, #DAEAF6 100%); }
+    .bg-page-8  { background: linear-gradient(165deg, #E4DEF2 0%, #F3DFE2 50%, #FADEC9 100%); }
+    .bg-page-9  { background: linear-gradient(155deg, #FFF3C4 0%, #FFF8DE 52%, #FFFBF2 100%); }
+    .bg-page-10 { background: linear-gradient(155deg, #FFF8E7 0%, #FFF4EC 55%, #FDF2F4 100%); }
+    .bg-back    { background: linear-gradient(160deg, #FFF9F0 0%, #F8F2F8 60%, #F3EDE2 100%); }
+
+    .avatar-feather {
+      -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 62%, rgba(0,0,0,0.7) 80%, transparent 100%);
+      mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 62%, rgba(0,0,0,0.7) 80%, transparent 100%);
+    }
+
+    .illustration-stage {
+      position: relative;
+      width: 100%;
+      flex: 1 1 auto;
+      min-height: 390px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0.4rem 0;
+    }
+
+    .scene-svg-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .avatar-cluster {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+    }
+
+    .hero-scene-wrap {
+      position: relative;
+      width: 96%;
+      max-width: 600px;
+      height: clamp(320px, 52vh, 520px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50% / 44%;
+    }
+
+    .hero-scene-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 50% / 44%;
+      filter: drop-shadow(0 18px 34px rgba(105, 85, 125, 0.16));
+    }
+
+    .avatar-figure {
+      position: relative;
+      width: clamp(260px, 60vw, 420px);
+      height: clamp(260px, 60vw, 420px);
+      flex-shrink: 0;
+      transition: transform 0.35s ease, opacity 0.35s ease;
+    }
+
+    .avatar-figure img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 50%;
+      filter: drop-shadow(0 14px 28px rgba(105, 85, 125, 0.16));
+    }
+
+    .avatar-cluster[data-count="2"] .avatar-figure { width: clamp(200px, 40vw, 290px); height: clamp(200px, 40vw, 290px); }
+    .avatar-cluster[data-count="2"] .avatar-figure:first-child { margin-right: -3rem; transform: rotate(-3deg) translateY(8px); z-index: 3; }
+    .avatar-cluster[data-count="2"] .avatar-figure:last-child { margin-left: -3rem; transform: rotate(3deg) translateY(-8px); z-index: 2; }
+    .avatar-cluster[data-count="3"] .avatar-figure { width: clamp(175px, 32vw, 240px); height: clamp(175px, 32vw, 240px); }
+    .avatar-cluster[data-count="3"] .avatar-figure:nth-child(1) { margin-right: -3rem; transform: rotate(-5deg) translateY(10px); z-index: 2; }
+    .avatar-cluster[data-count="3"] .avatar-figure:nth-child(2) { transform: translateY(-10px) scale(1.06); z-index: 4; }
+    .avatar-cluster[data-count="3"] .avatar-figure:nth-child(3) { margin-left: -3rem; transform: rotate(5deg) translateY(10px); z-index: 2; }
+    .avatar-cluster[data-count="4"] .avatar-figure { width: clamp(140px, 24vw, 195px); height: clamp(140px, 24vw, 195px); margin: 0 -1.8rem; }
+
+    .view-grid .canvas-page { max-width: 100%; }
+    .view-grid .page-content { padding: 1.15rem 1.25rem; }
+    .view-grid .illustration-stage { min-height: 260px; }
+    .view-grid .hero-scene-wrap { width: 96%; height: clamp(240px, 30vw, 350px); }
+    .view-grid .avatar-figure { width: clamp(190px, 26vw, 270px); height: clamp(190px, 26vw, 270px); }
+
+    .avatar-loading-ring {
+      position: absolute;
+      inset: 8%;
+      border-radius: 50%;
+      border: 2.5px dashed rgba(139, 108, 173, 0.58);
+      animation: spinSlow 8s linear infinite;
+      pointer-events: none;
+    }
+
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .story-card {
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      border-radius: 1.25rem;
+      padding: 1rem 1.25rem;
+      box-shadow: 0 6px 20px rgba(95, 78, 118, 0.06);
+      position: relative;
+      z-index: 4;
+    }
+
+    .wish-line-input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-bottom: 1.5px solid #d4b9be;
+      padding: 0.35rem 0.25rem;
+      text-align: center;
+      font-family: var(--font-serif);
+      font-style: italic;
+      color: #4a3f55;
+      outline: none;
+    }
+
+    @media (max-width: 640px) {
+      .page-content { padding: 1.15rem 1.1rem; }
+      .illustration-stage { min-height: 260px; }
+      .hero-scene-wrap { height: 260px; }
+      .avatar-figure { width: 230px; height: 230px; }
+    }
+
+    @media print {
+      @page { size: portrait; margin: 0.35in; }
+      body { background: #ffffff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      .no-print { display: none !important; }
+      #pagesContainer { display: block !important; padding: 0 !important; margin: 0 !important; }
+      .page-wrapper { display: block !important; page-break-after: always; break-after: page; margin: 0 auto !important; padding: 0 !important; }
+      .page-wrapper:last-child { page-break-after: auto; break-after: auto; }
+      .canvas-page { box-shadow: none !important; border: none !important; border-radius: 0 !important; width: 100% !important; max-width: 100% !important; height: 10.1in !important; aspect-ratio: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="no-print sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-stone-200/80 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 py-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-full bg-[#efeaf9] border border-[#dcd2f0] flex items-center justify-center text-[#7c659d] shrink-0">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2l2.6 6.4L21 11l-6.4 2.6L12 20l-2.6-6.4L3 11l6.4-2.6L12 2z"/>
+            </svg>
+          </span>
+          <div>
+            <h1 class="font-display font-bold text-sm sm:text-base text-stone-800 leading-tight">Little Hero Tales Studio</h1>
+            <p class="text-[11px] text-stone-500 leading-tight">Interactive 6-Book Storybook Canvas (Cloudflare AI)</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="bookSelector" onchange="switchBook(this.value)" class="px-2.5 py-1.5 rounded-xl border border-stone-200 bg-[#f9f7fc] text-xs font-bold text-[#5a457d] focus:outline-none cursor-pointer">
+            <option value="birthday-wish">1. The Birthday Wish</option>
+            <option value="captain-stars">2. Captain of the Stars</option>
+            <option value="big-sibling">3. Big Sister / Big Brother</option>
+            <option value="first-day-school">4. My First Day at School</option>
+            <option value="goodnight-moon">5. Goodnight Little Moon</option>
+            <option value="jungle-friends">6. The Jungle Friends</option>
+          </select>
+
+          <div class="inline-flex rounded-xl bg-stone-100 p-0.5 border border-stone-200/70 text-xs font-semibold">
+            <button type="button" id="btnViewFlip" onclick="setViewMode('flip')" class="px-3 py-1.5 rounded-lg bg-white text-stone-800 shadow-sm transition cursor-pointer">Flipbook</button>
+            <button type="button" id="btnViewGrid" onclick="setViewMode('grid')" class="px-3 py-1.5 rounded-lg text-stone-500 hover:text-stone-800 transition cursor-pointer">Scroll Grid</button>
+          </div>
+
+          <button type="button" onclick="toggleDrawer('detailsDrawer')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-xs font-semibold text-stone-700 transition cursor-pointer">
+            <span>Story Details</span>
+          </button>
+
+          <button type="button" onclick="toggleDrawer('castDrawer')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#d8cef0] bg-[#f4f0fc] hover:bg-[#ebe4f9] text-xs font-semibold text-[#5a457d] transition cursor-pointer">
+            <span>Cast &amp; AI Scenes</span>
+          </button>
+
+          <button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
+            <span>Print / Save PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Story Details Drawer -->
+      <div id="detailsDrawer" class="hidden mt-3 pt-3 border-t border-stone-100">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          <div>
+            <label for="inputName" class="block text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-1">Child's Name</label>
+            <input id="inputName" type="text" value="Aanya" oninput="updateStoryText()" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-stone-200 bg-stone-50 focus:bg-white focus:border-[#8b6cad] focus:outline-none" />
+          </div>
+          <div>
+            <label for="inputAge" class="block text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-1">Age</label>
+            <input id="inputAge" type="number" min="1" max="120" value="7" oninput="updateStoryText()" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-stone-200 bg-stone-50 focus:bg-white focus:border-[#8b6cad] focus:outline-none" />
+          </div>
+          <div>
+            <label for="inputDate" class="block text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-1">Special Date</label>
+            <input id="inputDate" type="text" value="January 2, 2027" oninput="updateStoryText()" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-stone-200 bg-stone-50 focus:bg-white focus:border-[#8b6cad] focus:outline-none" />
+          </div>
+          <div>
+            <label for="inputPronouns" class="block text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-1">Pronouns</label>
+            <select id="inputPronouns" onchange="updateStoryText()" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-stone-200 bg-stone-50 focus:bg-white focus:border-[#8b6cad] focus:outline-none">
+              <option value="she" selected>she / her</option>
+              <option value="he">he / him</option>
+              <option value="they">they / them</option>
+            </select>
+          </div>
+          <div>
+            <label for="inputFrom" class="block text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-1">From Name(s)</label>
+            <input id="inputFrom" type="text" value="Mom &amp; Dad" oninput="updateStoryText()" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-stone-200 bg-stone-50 focus:bg-white focus:border-[#8b6cad] focus:outline-none" />
+          </div>
+          <div>
+            <label for="inputNote" class="block text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-1">Keepsake Note</label>
+            <input id="inputNote" type="text" value="May every day sparkle with wonder, kindness, and joy!" oninput="updateStoryText()" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-stone-200 bg-stone-50 focus:bg-white focus:border-[#8b6cad] focus:outline-none" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Cast & Scene Generator Drawer -->
+      <div id="castDrawer" class="hidden mt-3 pt-3 border-t border-stone-100">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <div>
+              <label for="avatarStyle" class="block text-[9px] font-bold uppercase tracking-wider text-stone-400 mb-0.5">Illustration Style</label>
+              <select id="avatarStyle" class="px-2.5 py-1.5 text-xs rounded-lg border border-stone-200 bg-white focus:border-[#8b6cad] focus:outline-none">
+                <option value="Soft Watercolor">Soft Watercolor</option>
+                <option value="Pastel Cartoon">Pastel Cartoon</option>
+                <option value="Gentle Sketch">Gentle Sketch</option>
+              </select>
+            </div>
+            <div>
+              <span class="block text-[9px] font-bold uppercase tracking-wider text-stone-400 mb-0.5">Display Mode</span>
+              <div class="inline-flex rounded-lg bg-stone-100 p-0.5 border border-stone-200 text-xs font-semibold">
+                <button type="button" id="dispAvatars" onclick="setDisplayMode('avatars')" class="px-2.5 py-1 rounded-md bg-white text-stone-800 shadow-sm cursor-pointer">Story Scenes</button>
+                <button type="button" id="dispPhotos" onclick="setDisplayMode('photos')" class="px-2.5 py-1 rounded-md text-stone-500 hover:text-stone-800 cursor-pointer">Original Photos</button>
+                <button type="button" id="dispHidden" onclick="setDisplayMode('hidden')" class="px-2.5 py-1 rounded-md text-stone-500 hover:text-stone-800 cursor-pointer">Hidden</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="generateAllScenes()" id="btnRegenerateAll" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#5a457d] hover:bg-[#493669] text-white text-xs font-bold transition cursor-pointer">
+              <span>Generate All Scenes (AI)</span>
+            </button>
+            <button type="button" onclick="addCastMember()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#efeaf9] hover:bg-[#e2d8f5] border border-[#d6c9ef] text-[#523d75] text-xs font-bold transition cursor-pointer">
+              <span>+ Add Person</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="generationProgressWrap" class="hidden mb-3 p-2.5 rounded-xl bg-[#f7f4fc] border border-[#e3daf5]">
+          <div class="flex items-center justify-between text-xs font-semibold text-[#5a457d] mb-1.5">
+            <span id="generationProgressText">Preparing scenes...</span>
+            <span id="generationProgressPct">0%</span>
+          </div>
+          <div class="w-full h-2 bg-white rounded-full overflow-hidden border border-[#e3daf5]">
+            <div id="generationProgressBar" class="h-full bg-[#9b84c2] transition-all duration-300" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div id="statusMessage" class="hidden mb-3 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold"></div>
+        <div id="castList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        <p id="consistencyStatus" class="hidden text-[11px] text-[#5a457d] font-semibold mt-2">
+          Cover reference locked — subsequent scenes aim to match your cover character style.
+        </p>
+        <p class="text-[11px] text-stone-400 mt-1">
+          Powered by Cloudflare Pages Function at <code>/api/generate</code> (no API keys stored in the browser).
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-3 sm:px-6 py-6 sm:py-8">
+    <div id="flipControls" class="no-print flex items-center justify-between max-w-[720px] mx-auto mb-5 px-1">
+      <button type="button" id="btnPrev" onclick="changePage(-1)" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-stone-200 hover:bg-stone-50 text-xs sm:text-sm font-semibold text-stone-700 shadow-sm disabled:opacity-40 cursor-pointer">
+        <span>Previous</span>
+      </button>
+      <div class="text-center">
+        <span id="pageIndicator" class="font-display font-bold text-sm text-stone-700">Cover Page</span>
+        <span id="pageCounter" class="block text-[11px] text-stone-400">Page 1 of 12</span>
+      </div>
+      <button type="button" id="btnNext" onclick="changePage(1)" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-stone-200 hover:bg-stone-50 text-xs sm:text-sm font-semibold text-stone-700 shadow-sm disabled:opacity-40 cursor-pointer">
+        <span>Next</span>
+      </button>
+    </div>
+
+    <div id="pagesContainer" class="view-flip"></div>
+  </main>
+
+  <script>
+    const BOOKS = {
+      'birthday-wish': {
+        title: 'The Birthday Wish',
+        subtitle: 'A Magical Journey to Collect a Wish from Every Star',
+        pages: [
+          { label: 'Cover Page', palette: 'bg-cover', title: 'The Birthday Wish', body: 'A special birthday story for {name}, turning {age} on {date}.', prompt: 'cozy pajamas, reaching up with wonder toward a glowing jar of floating pastel stars' },
+          { label: 'Page 1 — Eve of the Birthday', palette: 'bg-page-1', title: 'The Eve of the Birthday', body: 'On the night before {name}\'s {ordAge} birthday, a gentle breeze tapped on the window. "Every birthday," it whispered, "the stars have wishes for you, too."', prompt: 'looking out a cozy bedroom window at dusk at the first twinkling star' },
+          { label: 'Page 2 — The Starlit Ladder', palette: 'bg-page-2', title: 'The Starlit Ladder', body: 'With a curious giggle, {name} climbed a shimmering moonbeam ladder step by glowing step into the soft pastel clouds.', prompt: 'climbing a shimmering moonbeam rope ladder among peach and periwinkle clouds' },
+          { label: 'Page 3 — Luma', palette: 'bg-page-3', title: 'First Star: Luma', body: '"Happy Birthday, {name}! I give you the Wish of Wonder—may you always find magic in tiny bugs, mossy stones, and big questions."', prompt: 'greeting a glowing lemon-yellow star on a soft mint cloud with wonder' },
+          { label: 'Page 4 — Pip', palette: 'bg-page-4', title: 'Second Star: Pip', body: '"For you, the Wish of Laughter! May your days be full of silly jokes and belly laughs that echo to the moon."', prompt: 'laughing joyfully catching floating pastel bubbles beside a coral-pink star' },
+          { label: 'Page 5 — Bran', palette: 'bg-page-5', title: 'Third Star: Bran', body: '"I tuck into your jar the Wish of Courage. May you try new things and remember how brave you are—even in the dark."', prompt: 'walking bravely across a misty cloud bridge with a calm pale-blue lantern star' },
+          { label: 'Page 6 — Mira', palette: 'bg-page-6', title: 'Fourth Star: Mira', body: '"Take the Wish of Kindness. May your heart stay gentle, your hands stay helpful, and your words feel like sunshine."', prompt: 'sharing a warm cozy moment inside a cloud nest with a soft rose star' },
+          { label: 'Page 7 — Vesper', palette: 'bg-page-7', title: 'Fifth Star: Vesper', body: '"I gift you the Wish of Dreams. May you imagine wild worlds and never stop chasing the stories in your head."', prompt: 'dreaming peacefully beside a sleepy crescent moon with lilac swirls' },
+          { label: 'Page 8 — Journey Home', palette: 'bg-page-8', title: 'Journey Back Home', body: 'Holding the glowing jar tight to {pos} chest, {name} floated gently down through peach dawn clouds back into bed.', prompt: 'sliding gently down a pastel ribbon toward home in soft peach dawn' },
+          { label: 'Page 9 — Morning Magic', palette: 'bg-page-9', title: 'The Morning Magic', body: 'When {name} woke up, it was {date}! Somehow {subj} felt a little taller, braver, and bursting with giggles.', prompt: 'waking up joyfully in a warm golden sunlit bedroom smiling at a shimmering jar' },
+          { label: 'Page 10 — One Last Wish', palette: 'bg-page-10', title: 'One Last Wish', body: 'Now it was {name}\'s turn to make a wish of {pos} own. Happy {ordAge} Birthday, {name}!', wishBox: true, prompt: 'eyes closed tightly with a happy smile making a wish over a pastel birthday cake' },
+          { label: 'Back Cover', palette: 'bg-back', title: 'Keepsake Note', body: '{note}', isBack: true, prompt: 'sweet happy keepsake portrait smile surrounded by delicate pastel gold stars' }
+        ]
+      },
+      'captain-stars': {
+        title: 'Captain of the Stars',
+        subtitle: 'A Galactic Adventure Across the Milky Way',
+        pages: [
+          { label: 'Cover Page', palette: 'bg-cover', title: 'Captain of the Stars', body: 'Starring Captain {name}, age {age}.', prompt: 'wearing a pastel astronaut helmet and cape waving among soft watercolor planets' },
+          { label: 'Page 1 — Mission Ready', palette: 'bg-page-1', title: 'Countdown Begins', body: 'Captain {name} zipped up {pos} silver suit and waved goodbye to Earth. "Three, two, one—blast off!"', prompt: 'standing proudly next to a friendly pastel cardboard-style rocket ship' },
+          { label: 'Page 2 — Ringed Planet', palette: 'bg-page-2', title: 'Saturn\'s Sparkly Rings', body: '{name} zoomed past glowing ice crystals that chimed like xylophones along the rings.', prompt: 'floating joyfully near soft pastel ringed planet with twinkling stardust' },
+          { label: 'Page 3 — Comet Chase', palette: 'bg-page-3', title: 'Racing a Friendly Comet', body: 'With a giggle, Captain {name} steered alongside a cotton-candy comet leaving mint trails.', prompt: 'steering a cozy starship beside a glowing pastel comet' },
+          { label: 'Page 4 — Moon Picnic', palette: 'bg-page-9', title: 'Snacks on the Moon', body: 'Zero gravity made crumbs dance! {name} laughed as star-shaped cookies floated past.', prompt: 'laughing playfully in space surrounded by floating star cookies' },
+          { label: 'Back Cover', palette: 'bg-back', title: 'Keepsake Note', body: '{note}', isBack: true, prompt: 'sweet smiling astronaut keepsake portrait surrounded by tiny stars' }
+        ]
+      },
+      'big-sibling': {
+        title: 'Big Sister / Big Brother',
+        subtitle: 'Welcoming the Newest Little Star to Our Family',
+        pages: [
+          { label: 'Cover Page', palette: 'bg-cover', title: 'Big Sibling Guide', body: 'Celebrating {name} as the best big sibling on {date}.', prompt: 'warm smiling child wearing a cozy pastel cape holding a tiny heart balloon' },
+          { label: 'Page 1 — Big News', palette: 'bg-page-4', title: 'A Tiny New Neighbor', body: '{name} heard the sweetest secret: our home was about to grow by two tiny feet and one sleepy giggle.', prompt: 'curious delighted child pointing gently toward a pastel baby crib' },
+          { label: 'Page 2 — Official Helper', palette: 'bg-page-3', title: 'Best Helper Ever', body: '{name} learned how to hand over soft blankets, sing quiet lullabies, and share the gentlest boops.', prompt: 'proud child neatly folding a tiny pastel blanket with a loving smile' },
+          { label: 'Page 3 — Always Loved', palette: 'bg-page-6', title: 'Room for Everyone', body: 'Mom & Dad gave {name} the biggest hug. "Our hearts didn\'t split—they grew twice as big!"', prompt: 'joyful child receiving a warm cozy pastel hug surrounded by floating hearts' },
+          { label: 'Back Cover', palette: 'bg-back', title: 'Keepsake Note', body: '{note}', isBack: true, prompt: 'gentle affectionate keepsake portrait with warm blush and cream tones' }
+        ]
+      },
+      'first-day-school': {
+        title: 'My First Day at School',
+        subtitle: 'New Backpack, New Friends, Big Adventures',
+        pages: [
+          { label: 'Cover Page', palette: 'bg-cover', title: 'My First Day at School', body: 'A brave beginning for {name}, age {age}.', prompt: 'cheerful child wearing a cute pastel backpack waving happily at sunrise' },
+          { label: 'Page 1 — Morning Butterflies', palette: 'bg-page-1', title: 'Tummy Butterflies', body: '{name}\'s shoes were tied and {pos} lunchbox was packed. "Butterflies just mean you\'re ready to fly!"', prompt: 'happy child tying shoes with a tiny fluttering pastel butterfly nearby' },
+          { label: 'Page 2 — Bright Classroom', palette: 'bg-page-3', title: 'Colors & Blocks', body: 'Inside the classroom sat rainbow paints, wooden blocks, and a smiling teacher who knew {name}\'s name!', prompt: 'delighted child painting cheerful swirls at a pastel wooden easel' },
+          { label: 'Page 3 — Playground Joy', palette: 'bg-page-9', title: 'A Brand-New Friend', body: 'By snack time, {name} had traded giggles, built the tallest tower, and found a new best friend.', prompt: 'smiling child building tall pastel wooden blocks in a sunny playroom' },
+          { label: 'Back Cover', palette: 'bg-back', title: 'Keepsake Note', body: '{note}', isBack: true, prompt: 'proud cheerful keepsake portrait with soft pastel stars and pencils' }
+        ]
+      },
+      'goodnight-moon': {
+        title: 'Goodnight Little Moon',
+        subtitle: 'A Soothing Bedtime Lullaby for Sweet Dreams',
+        pages: [
+          { label: 'Cover Page', palette: 'bg-cover', title: 'Goodnight Little Moon', body: 'Sweet dreams for {name}.', prompt: 'sleepy smiling child in cozy starry pajamas hugging a soft plush bear' },
+          { label: 'Page 1 — Yawning Sky', palette: 'bg-page-7', title: 'The Sky Turns Lavender', body: 'The sun tucked into a blanket of clouds as {name} put on {pos} coziest pajamas.', prompt: 'gentle child yawning softly in lavender twilight glow' },
+          { label: 'Page 2 — Goodnight Toys', palette: 'bg-page-8', title: 'Whispering Goodnight', body: 'Goodnight to the wooden train, goodnight to the bouncing ball, goodnight to every book on the shelf.', prompt: 'child waving sleepily to cozy pastel toys on a wooden shelf' },
+          { label: 'Page 3 — Off to Dreamland', palette: 'bg-page-5', title: 'Floating to Sleep', body: 'With a soft sigh and warm covers, {name} drifted off while the crescent moon stood gentle watch.', prompt: 'peaceful child sleeping soundly under a pastel quilt with glowing moon outside' },
+          { label: 'Back Cover', palette: 'bg-back', title: 'Keepsake Note', body: '{note}', isBack: true, prompt: 'serene bedtime keepsake illustration with pale crescent moon and clouds' }
+        ]
+      },
+      'jungle-friends': {
+        title: 'The Jungle Friends',
+        subtitle: 'A Wild Watercolor Safari of Kindness',
+        pages: [
+          { label: 'Cover Page', palette: 'bg-cover', title: 'The Jungle Friends', body: 'Explorer {name}\'s wild adventure.', prompt: 'curious smiling child wearing a pastel sun hat surrounded by gentle watercolor leaves' },
+          { label: 'Page 1 — The Whispering Vine', palette: 'bg-page-3', title: 'Into the Green Canopy', body: 'Explorer {name} stepped into a sunlit jungle where birds hummed cheerful songs overhead.', prompt: 'happy child explorer peeking playfully past soft sage palm leaves' },
+          { label: 'Page 2 — Elephant Splash', palette: 'bg-page-5', title: 'A Friendly Splash', body: 'A baby elephant sprayed a tiny rainbow mist right over {name}\'s giggling shoulders!', prompt: 'laughing child standing near a cute gentle pastel baby elephant' },
+          { label: 'Page 3 — Golden Sunset', palette: 'bg-page-9', title: 'Friends Forever', body: 'As fireflies began to blink, every animal waved thank you to their kindest friend, {name}.', prompt: 'warm sunset jungle clearing with child waving happily among glowing fireflies' },
+          { label: 'Back Cover', palette: 'bg-back', title: 'Keepsake Note', body: '{note}', isBack: true, prompt: 'sweet smiling explorer keepsake portrait with tiny pastel leaves' }
+        ]
+      }
+    };
+
+    let currentBookId = 'birthday-wish';
+    let viewMode = 'flip';
+    let currentPageIndex = 0;
+    let displayMode = 'avatars';
+    let isGenerating = false;
+
+    let scenesByPage = {};
+    let loadingScenesByPage = {};
+    let masterReferenceDataUrl = '';
+    let castMembers = [{ id: 'char-1', name: 'Aanya', role: 'Main Child', photoDataUrl: '', photoMimeType: 'image/png' }];
+
+    function getPages() { return BOOKS[currentBookId].pages; }
+
+    function getStoryData() {
+      const name = (document.getElementById('inputName')?.value || 'Aanya').trim() || 'Aanya';
+      const age = (document.getElementById('inputAge')?.value || '7').trim() || '7';
+      const date = (document.getElementById('inputDate')?.value || 'January 2, 2027').trim() || 'January 2, 2027';
+      const pSet = document.getElementById('inputPronouns')?.value || 'she';
+      const from = (document.getElementById('inputFrom')?.value || 'Mom & Dad').trim() || 'Mom & Dad';
+      const note = (document.getElementById('inputNote')?.value || '').trim();
+      const pronouns = {
+        he: { obj: 'him', pos: 'his', subj: 'he' },
+        she: { obj: 'her', pos: 'her', subj: 'she' },
+        they: { obj: 'them', pos: 'their', subj: 'they' }
+      }[pSet] || { obj: 'her', pos: 'her', subj: 'she' };
+      return { name, age, ordAge: getOrdinal(age), date, pronouns, from, note };
+    }
+
+    function getOrdinal(n) {
+      const num = parseInt(n, 10);
+      if (isNaN(num)) return n;
+      const s = ['th', 'st', 'nd', 'rd'];
+      const v = num % 100;
+      return num + (s[(v - 20) % 10] || s[v] || s[0]);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function formatStoryText(template, d) {
+      return escapeHtml(template)
+        .replace(/\{name\}/g, `<strong>${escapeHtml(d.name)}</strong>`)
+        .replace(/\{age\}/g, escapeHtml(d.age))
+        .replace(/\{ordAge\}/g, escapeHtml(d.ordAge))
+        .replace(/\{date\}/g, escapeHtml(d.date))
+        .replace(/\{pos\}/g, escapeHtml(d.pronouns.pos))
+        .replace(/\{obj\}/g, escapeHtml(d.pronouns.obj))
+        .replace(/\{subj\}/g, escapeHtml(d.pronouns.subj))
+        .replace(/\{note\}/g, escapeHtml(d.note || 'May every year ahead be filled with wonder, laughter, courage, and kindness.'));
+    }
+
+    function getSceneSvg(idx) {
+      return `<svg viewBox="0 0 400 320" class="scene-svg-bg" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="200" cy="155" r="115" fill="#FFFFFF" fill-opacity="0.4"/>
+        <path d="M90 80l4 10 10 4-10 4-4 10-4-10-10-4 10-4 4-10z" fill="${idx % 2 === 0 ? '#F3D58D' : '#C9B8E8'}"/>
+        <path d="M310 215l3.5 9 9 3.5-9 3.5-3.5 9-3.5-9-9-3.5 9-3.5 3.5-9z" fill="#E8C77B"/>
+      </svg>`;
+    }
+
+    function buildAvatarClusterHtml(pageIndex) {
+      if (displayMode === 'hidden') return '';
+      const membersWithPhotos = castMembers.filter(m => Boolean(m.photoDataUrl));
+      const generatedScene = scenesByPage[pageIndex];
+      const isLoading = Boolean(loadingScenesByPage[pageIndex]);
+
+      if (displayMode === 'avatars' && generatedScene) {
+        return `<div class="avatar-cluster" data-count="1">
+          <div class="hero-scene-wrap">
+            <img src="${generatedScene}" alt="Storybook scene for page ${pageIndex + 1}" class="avatar-feather" />
+            ${isLoading ? '<div class="avatar-loading-ring"></div>' : ''}
+          </div>
+        </div>`;
+      }
+      if (membersWithPhotos.length === 0) return '';
+      const figures = membersWithPhotos.slice(0, 4).map(m => `
+        <div class="avatar-figure" title="${escapeHtml(m.name)}">
+          <img src="${m.photoDataUrl}" alt="${escapeHtml(m.name)}" class="avatar-feather" />
+          ${isLoading ? '<div class="avatar-loading-ring"></div>' : ''}
+        </div>`).join('');
+      return `<div class="avatar-cluster" data-count="${Math.min(membersWithPhotos.length, 4)}">${figures}</div>`;
+    }
+
+    function renderPages() {
+      const container = document.getElementById('pagesContainer');
+      const book = BOOKS[currentBookId];
+      const pages = book.pages;
+      const d = getStoryData();
+
+      container.innerHTML = pages.map((p, idx) => {
+        const avatarHtml = buildAvatarClusterHtml(idx);
+        const hiddenClass = (viewMode === 'flip' && idx !== currentPageIndex) ? 'hidden' : '';
+        const regenBtn = `<button type="button" onclick="regenerateSinglePageScene(${idx})" class="no-print px-2.5 py-1 rounded-full bg-white/85 hover:bg-white border border-stone-200/80 text-[10px] font-semibold text-stone-600 shadow-sm cursor-pointer">Regenerate Scene</button>`;
+
+        let inner = '';
+        if (idx === 0) {
+          inner = `
+            <div class="text-center pt-1">
+              <p class="font-display text-[11px] font-bold uppercase tracking-[0.2em] text-[#7c6a94]">Little Hero Tales</p>
+              <h2 class="font-display font-bold text-3xl sm:text-4xl text-[#3f334d] mt-1">${escapeHtml(book.title)}</h2>
+              <p class="font-serif-story italic text-sm text-[#665678] mt-1">${escapeHtml(book.subtitle)}</p>
+            </div>
+            <div class="illustration-stage">${getSceneSvg(idx)}${avatarHtml}</div>
+            <div class="story-card text-center">
+              <p class="font-serif-story text-sm sm:text-base text-[#4a3e54]">${formatStoryText(p.body, d)}</p>
+              <div class="mt-2 flex justify-center">${regenBtn}</div>
+            </div>`;
+        } else if (p.isBack) {
+          inner = `
+            <div class="text-center pt-1"><p class="font-display text-[11px] font-bold uppercase tracking-[0.2em] text-[#8a7d6d]">Dedication &amp; Keepsake Note</p></div>
+            <div class="illustration-stage">${getSceneSvg(idx)}${avatarHtml}</div>
+            <div class="story-card text-center">
+              <p class="font-serif-story italic text-sm sm:text-base text-[#4c4252]">${formatStoryText(p.body, d)}</p>
+              <p class="text-xs font-semibold text-[#6e5e75] mt-3">With love,</p>
+              <p class="font-display font-bold text-lg text-[#3f334d]">${escapeHtml(d.from)}</p>
+              <div class="mt-2 flex justify-center">${regenBtn}</div>
+            </div>`;
+        } else {
+          inner = `
+            <div class="flex items-center justify-between text-[11px] font-display font-bold uppercase tracking-widest text-[#637487]">
+              <span>Page ${idx}</span>
+              <span>${escapeHtml(p.title)}</span>
+            </div>
+            <div class="illustration-stage">${getSceneSvg(idx)}${avatarHtml}</div>
+            <div class="story-card">
+              <p class="font-serif-story text-sm sm:text-base leading-relaxed text-[#423f54]">${formatStoryText(p.body, d)}</p>
+              ${p.wishBox ? `<div class="mt-2"><input type="text" class="wish-line-input text-sm" placeholder="Write your birthday wish here..." /></div>` : ''}
+              <div class="mt-2 flex justify-end">${regenBtn}</div>
+            </div>`;
+        }
+
+        return `<div class="page-wrapper ${hiddenClass}"><article class="canvas-page ${p.palette}"><div class="page-content">${inner}</div></article></div>`;
+      }).join('');
+
+      container.className = viewMode === 'grid' ? 'view-grid grid grid-cols-1 md:grid-cols-2 gap-6' : 'view-flip';
+      updateFlipControls();
+    }
+
+    function switchBook(id) {
+      currentBookId = id;
+      currentPageIndex = 0;
+      scenesByPage = {};
+      masterReferenceDataUrl = '';
+      updateConsistencyBadge();
+      renderCastList();
+      renderPages();
+    }
+
+    function updateStoryText() { renderPages(); }
+
+    function setViewMode(mode) {
+      viewMode = mode;
+      document.getElementById('btnViewFlip').className = mode === 'flip' ? 'px-3 py-1.5 rounded-lg bg-white text-stone-800 shadow-sm cursor-pointer' : 'px-3 py-1.5 rounded-lg text-stone-500 cursor-pointer';
+      document.getElementById('btnViewGrid').className = mode === 'grid' ? 'px-3 py-1.5 rounded-lg bg-white text-stone-800 shadow-sm cursor-pointer' : 'px-3 py-1.5 rounded-lg text-stone-500 cursor-pointer';
+      document.getElementById('flipControls').classList.toggle('hidden', mode === 'grid');
+      renderPages();
+    }
+
+    function changePage(delta) {
+      const next = currentPageIndex + delta;
+      if (next < 0 || next >= getPages().length) return;
+      currentPageIndex = next;
+      renderPages();
+    }
+
+    function updateFlipControls() {
+      const pages = getPages();
+      document.getElementById('pageIndicator').textContent = pages[currentPageIndex].label;
+      document.getElementById('pageCounter').textContent = `Page ${currentPageIndex + 1} of ${pages.length}`;
+      document.getElementById('btnPrev').disabled = currentPageIndex === 0;
+      document.getElementById('btnNext').disabled = currentPageIndex === pages.length - 1;
+    }
+
+    function toggleDrawer(id) { document.getElementById(id)?.classList.toggle('hidden'); }
+
+    function setDisplayMode(mode) {
+      displayMode = mode;
+      ['avatars', 'photos', 'hidden'].forEach(k => {
+        const el = document.getElementById('disp' + k.charAt(0).toUpperCase() + k.slice(1));
+        if (el) el.className = k === mode ? 'px-2.5 py-1 rounded-md bg-white text-stone-800 shadow-sm cursor-pointer' : 'px-2.5 py-1 rounded-md text-stone-500 cursor-pointer';
+      });
+      renderPages();
+    }
+
+    function showStatus(msg, isError = false) {
+      const el = document.getElementById('statusMessage');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = isError
+        ? 'mb-3 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold'
+        : 'mb-3 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold';
+      el.classList.remove('hidden');
+    }
+
+    function updateConsistencyBadge() {
+      document.getElementById('consistencyStatus')?.classList.toggle('hidden', !masterReferenceDataUrl);
+    }
+
+    function renderCastList() {
+      const list = document.getElementById('castList');
+      if (!list) return;
+      const totalPages = getPages().length;
+      const readyCount = Object.keys(scenesByPage).length;
+      list.innerHTML = castMembers.map(m => `
+        <div class="p-2.5 rounded-xl bg-white border border-stone-200/80 shadow-sm flex flex-col gap-2">
+          <div class="flex items-center gap-2">
+            <div class="w-11 h-11 rounded-full overflow-hidden bg-stone-100 border border-stone-200 shrink-0 flex items-center justify-center">
+              ${m.photoDataUrl ? `<img src="${m.photoDataUrl}" class="w-full h-full object-cover" />` : `<span class="text-xs text-stone-400">No Photo</span>`}
+            </div>
+            <div class="flex-1 min-w-0 grid grid-cols-2 gap-1.5">
+              <input type="text" value="${escapeHtml(m.name)}" oninput="updateCastField('${m.id}','name',this.value)" class="px-2 py-1 text-xs rounded-lg border border-stone-200 bg-stone-50" />
+              <select onchange="updateCastField('${m.id}','role',this.value)" class="px-2 py-1 text-xs rounded-lg border border-stone-200 bg-stone-50">
+                ${['Main Child', 'Sibling', 'Parent', 'Friend'].map(r => `<option ${m.role === r ? 'selected' : ''}>${r}</option>`).join('')}
+              </select>
+            </div>
+            ${castMembers.length > 1 ? `<button type="button" onclick="removeCastMember('${m.id}')" class="text-stone-400 hover:text-rose-600 text-xs font-bold px-1 cursor-pointer">×</button>` : ''}
+          </div>
+          <div class="flex items-center justify-between pt-1 border-t border-stone-100">
+            <label class="px-2.5 py-1 rounded-lg bg-[#f4f0fc] text-[#5a457d] text-[11px] font-bold cursor-pointer">
+              <span>${m.photoDataUrl ? 'Change Photo' : 'Upload Photo'}</span>
+              <input type="file" accept="image/*" class="hidden" onchange="handleCastPhotoSelected(event,'${m.id}')" />
+            </label>
+            <span class="text-[10px] text-stone-400 font-semibold">${readyCount} / ${totalPages} scenes</span>
+          </div>
+        </div>`).join('');
+    }
+
+    function addCastMember() {
+      castMembers.push({ id: 'char-' + Date.now(), name: `Person ${castMembers.length + 1}`, role: 'Friend', photoDataUrl: '', photoMimeType: 'image/png' });
+      renderCastList();
+    }
+
+    function removeCastMember(id) {
+      if (castMembers.length <= 1) return;
+      castMembers = castMembers.filter(m => m.id !== id);
+      renderCastList();
+      renderPages();
+    }
+
+    function updateCastField(id, field, value) {
+      const m = castMembers.find(x => x.id === id);
+      if (m) { m[field] = value; renderPages(); }
+    }
+
+    function handleCastPhotoSelected(event, id) {
+      const file = event.target?.files?.[0];
+      if (!file) return;
+      const m = castMembers.find(x => x.id === id);
+      if (!m) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        m.photoDataUrl = e.target.result;
+        m.photoMimeType = file.type || 'image/png';
+        masterReferenceDataUrl = '';
+        updateConsistencyBadge();
+        setDisplayMode('avatars');
+        renderCastList();
+        renderPages();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function updateProgress(text, current, total) {
+      const wrap = document.getElementById('generationProgressWrap');
+      wrap.classList.remove('hidden');
+      const pct = Math.round((current / total) * 100);
+      document.getElementById('generationProgressText').textContent = text;
+      document.getElementById('generationProgressPct').textContent = `${pct}%`;
+      document.getElementById('generationProgressBar').style.width = `${pct}%`;
+      if (current >= total) setTimeout(() => wrap.classList.add('hidden'), 1800);
+    }
+
+    async function generateUnifiedSceneForPage(pageIndex) {
+      const activeCast = castMembers.filter(m => Boolean(m.photoDataUrl));
+      if (activeCast.length === 0) {
+        showStatus('Please upload at least one photo first in Cast & AI Scenes.', true);
+        return { stop: true };
+      }
+      const page = getPages()[pageIndex];
+      const style = document.getElementById('avatarStyle')?.value || 'Soft Watercolor';
+      const castNames = activeCast.map(m => `${m.name} (${m.role})`).join(', ');
+      const promptText = `Children's storybook ${style} illustration featuring ${castNames}. Scene: ${page.prompt}. Clean pastel cream background with soft feathered edges. No text, no words, no logos, no copyrighted characters.`;
+
+      loadingScenesByPage[pageIndex] = true;
+      renderPages();
+
+      try {
+        const res = await fetch('/api/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            prompt: promptText,
+            images: activeCast.map(m => m.photoDataUrl.split(',')[1]).filter(Boolean)
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showStatus(data.error || `AI generation unavailable (${res.status}). Deploy to Cloudflare Pages with /api/generate to enable AI scenes.`, true);
+          return { stop: res.status === 429 || res.status === 404 };
+        }
+        if (data.image) {
+          scenesByPage[pageIndex] = data.image;
+          if (pageIndex === 0 || !masterReferenceDataUrl) {
+            masterReferenceDataUrl = data.image;
+            updateConsistencyBadge();
+          }
+          document.getElementById('statusMessage')?.classList.add('hidden');
+        }
+      } catch (err) {
+        showStatus('Could not reach /api/generate. Make sure this site is deployed to Cloudflare Pages with the AI binding.', true);
+        return { stop: true };
+      } finally {
+        loadingScenesByPage[pageIndex] = false;
+        renderCastList();
+        renderPages();
+      }
+      return { stop: false };
+    }
+
+    async function generateAllScenes() {
+      if (isGenerating) return;
+      isGenerating = true;
+      const pages = getPages();
+      for (let i = 0; i < pages.length; i++) {
+        updateProgress(`Generating page ${i + 1} of ${pages.length}...`, i, pages.length);
+        const r = await generateUnifiedSceneForPage(i);
+        if (r?.stop) break;
+      }
+      updateProgress('Done.', pages.length, pages.length);
+      isGenerating = false;
+    }
+
+    async function regenerateSinglePageScene(pageIndex) {
+      updateProgress(`Generating page ${pageIndex + 1}...`, 0, 1);
+      await generateUnifiedSceneForPage(pageIndex);
+      updateProgress('Done.', 1, 1);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      renderCastList();
+      renderPages();
+    });
+  </script>
+</body>
+</html>
